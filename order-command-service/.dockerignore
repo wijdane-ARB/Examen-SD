@@ -1,0 +1,4 @@
+**
+!Dockerfile
+!target/
+!target/order-command-service-1.0.0.jar
