@@ -1,0 +1,141 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern,graphicx,xcolor,booktabs,tabularx,array,geometry,fancyhdr,hyperref,enumitem,caption,listings,parskip}
+\geometry{left=22mm,right=22mm,top=22mm,bottom=22mm}
+\definecolor{navy}{HTML}{123454}\definecolor{teal}{HTML}{087E8B}\definecolor{pale}{HTML}{EDF4F9}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=teal,pdftitle={Examen Systèmes Distribués - Wijdane AARROUB},pdfauthor={Wijdane AARROUB}}
+\pagestyle{fancy}\fancyhf{}\lhead{\small\textcolor{navy}{ENSET | Master SDA}}\rhead{\small Systèmes distribués}\cfoot{\thepage}\setlength{\headheight}{14pt}
+\setcounter{tocdepth}{1}\setlist[itemize]{nosep,leftmargin=*}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,backgroundcolor=\color{pale},frame=single,rulecolor=\color{pale},columns=fullflexible,showstringspaces=false}
+\newcommand{\shot}[3][.27\textheight]{\begin{center}\includegraphics[width=\linewidth,height=#1,keepaspectratio]{images/#2.png}\captionof{figure}{#3}\end{center}}
+\newcommand{\question}[1]{\clearpage\section{#1}}
+\renewcommand{\arraystretch}{1.2}
+\begin{document}
+\begin{titlepage}\thispagestyle{empty}\centering
+\includegraphics[width=6.1cm,keepaspectratio]{images/enset.png}\par\vspace{12mm}
+{\large Université Hassan II de Casablanca\par École Normale Supérieure de l'Enseignement Technique\par Mohammedia\par}
+\vspace{9mm}{\large Master Systèmes Distribués et Intelligence Artificielle\par}
+\vfill
+{\color{teal}\rule{\linewidth}{1.4pt}}\par\vspace{5mm}
+{\huge\bfseries\color{navy} Compte rendu d'examen\par}\vspace{3mm}
+{\LARGE Systèmes distribués\par}\vspace{7mm}
+{\large Gestion des commandes par microservices\par CQRS, Event Sourcing et Kafka Streams\par}
+\vspace{5mm}{\color{teal}\rule{\linewidth}{1.4pt}}\par
+\vfill
+\begin{tabular}{rl}Réalisé par : & \textbf{Wijdane AARROUB}\\ Enseignant indiqué sur le sujet : & Pr Mohamed YOUSSFI\\ Date de réalisation : & 30 novembre 2026\\ Année universitaire : & 2026--2027\end{tabular}
+\vfill
+\href{https://github.com/wijdane-ARB/Examen-SD}{github.com/wijdane-ARB/Examen-SD}\par\small Version validée : v1.1.0 (062f01c)
+\end{titlepage}
+\tableofcontents\clearpage
+\section*{Introduction et synthèse}\addcontentsline{toc}{section}{Introduction et synthèse}
+Le sujet demande de développer une application distribuée de gestion des commandes en adoptant une architecture événementielle respectant CQRS et Event Sourcing. L'application s'articule autour des services Customer, Inventory et Order, chacun séparé en deux applications indépendantes. Le projet ajoute les services techniques Spring Cloud, un traitement de flux Kafka, une interface React, une authentification Keycloak et un déploiement Docker Compose.
+
+Le présent rapport suit les onze questions du sujet et présente les résultats observés lors des tests du 30 novembre 2026. Le système final a été exécuté dans quinze conteneurs, sans dépendre des processus IntelliJ. La création d'une troisième commande depuis l'interface sécurisée a mis à jour les projections et la fenêtre Kafka.
+\begin{center}\begin{tabular}{lr}\toprule Indicateur final & Résultat\\\midrule Clients & 1\\ Produits & 1\\ Commandes & 3\\ Total & 28 500 MAD\\ Dernière fenêtre Kafka & 1 commande / 7 500 MAD\\ Conteneurs du projet actifs & 15\\ Applications Eureka & 9\\ Applications connectées à Axon & 6\\\bottomrule\end{tabular}\end{center}
+\shot[.32\textheight]{dashboard-final}{Tableau de bord final, servi par Nginx sur le port 3000.}
+
+\question{Architecture technique du projet (Q1)}
+L'architecture sépare les responsabilités de lecture et d'écriture. Le Gateway reçoit les appels REST, sélectionne les routes en fonction de la méthode HTTP et résout les services via Eureka. Les services Command utilisent les agrégats Axon pour produire des événements ; les services Query appliquent ces événements aux projections MySQL. Le client React accède aux API à travers le Gateway. Le serveur Config fournit les propriétés communes.
+\shot[.49\textheight]{architecture}{Architecture technique reconstruite à partir des modules et du Compose final.}
+\textbf{Flux d'une création de commande :} React transmet une requête authentifiée ; le Gateway la route vers Order Command ; Axon traite la commande et conserve l'événement ; Order Query met à jour MySQL. Le composant OrderKafkaPublisher transmet ensuite le montant de création à Kafka pour le traitement analytique.
+\question{Diagramme de classes global (Q2)}
+Le modèle métier comprend cinq entités ou valeurs principales : Customer, Category, Product, Order et OrderItem (OrderLine dans les contrats partagés). Un client peut avoir plusieurs commandes ; chaque commande contient une ou plusieurs lignes ; une ligne référence un produit, et un produit référence une catégorie.
+\shot[.48\textheight]{classes}{Diagramme de classes du domaine et cardinalités métier.}
+Les associations interservices sont représentées par des identifiants (customerId, categoryId, productId), et non par des relations JPA traversant les bases. Les agrégats et les commandes/événements partagés sont séparés du modèle de lecture. Les états produit sont DISPONIBLE, RUPTURE, PRODUCTION et ABANDON ; les états de commande sont CREE, ACTIVE, ABANDONNE, EN\_PREPARATION, EXPEDIE et LIVRE. Les cardinalités métier ne constituent pas une preuve de contrôle référentiel distribué.
+\question{Déploiement Axon Server et Kafka (Q3)}
+L'infrastructure initiale a été lancée avec Docker Compose : Axon Server 2024.2.4, Kafka 3.9.1 et MySQL 8.4. Les ports Axon sont 8024 (HTTP) et 8124 (gRPC) ; Kafka expose 9092 sur l'hôte et utilise 29092 dans le réseau final. Les bases customer\_db, inventory\_db et order\_db stockent les projections de lecture.
+\shot[.27\textheight]{infra}{Téléchargement des images et démarrage de l'infrastructure initiale.}
+\shot[.32\textheight]{axon-final}{Après correction du déploiement, six applications connectées au contexte default d'Axon Server.}
+\question{Microservice Customer-Service (Q4)}
+Customer Command expose la création des clients. Le contrôleur construit un identifiant UUID, envoie CreateCustomerCommand au CommandGateway, puis l'agrégat applique CustomerCreatedEvent. Customer Query persiste les informations du client et expose leur consultation. Le contrat partagé contient les champs id, name, address, email et phone.
+\begin{lstlisting}
+POST http://localhost:8081/api/customers
+GET  http://localhost:8082/api/customers
+\end{lstlisting}
+\shot[.52\textheight]{customer}{Test POST puis GET : le même identifiant et les données du client Ahmed sont restitués.}
+La création et la lecture concordent, ce qui valide le scénario de projection testé. La validation exhaustive de tous les cas d'erreur n'a pas été effectuée.
+\question{Microservice Inventory-Service (Q5)}
+Le service Inventory gère les catégories et les produits. CategoryAggregate et ProductAggregate émettent les événements CategoryCreatedEvent et ProductCreatedEvent. InventoryProjection alimente les tables categories et products. Les produits portent un identifiant de catégorie et un statut. Les API d'écriture écoutent sur 8083 et les API de lecture sur 8084 en mode local.
+\shot[.36\textheight]{produit}{Produit Lenovo ThinkPad T490s : prix 7 500 MAD, stock 20, état DISPONIBLE.}
+\shot[.24\textheight]{categorie}{Catégorie Informatique et identifiant correspondant au produit.}
+\question{Microservice Order-Service (Q6)}
+Une commande regroupe un client, les dates, l'adresse de livraison et une liste de lignes. OrderAggregate vérifie notamment la présence des lignes, les quantités positives, le prix non négatif et une remise comprise entre 0 et 1. La création produit OrderCreatedEvent ; la modification de statut produit OrderStatusChangedEvent. La projection stocke les lignes dans la collection order\_items.
+\[ T=\sum_{i=1}^{n} q_i\,p_i(1-r_i) \]
+Le premier test donne deux unités à 7 500 MAD avec 10\% de remise, soit 13 500 MAD. La transition CREE vers ACTIVE a été testée via PATCH. Les autres transitions sont codées mais n'ont pas toutes été testées : CREE $\to$ ACTIVE $\to$ EN\_PREPARATION $\to$ EXPEDIE $\to$ LIVRE ; abandon depuis CREE ou ACTIVE.
+\shot[.45\textheight]{commande-active}{Commande projetée, statut ACTIVE et total 13 500 MAD.}
+\question{Services techniques Spring Cloud (Q7)}
+Eureka (8761) maintient le registre des instances. Config Server (8889) fournit une configuration native locale. Le Gateway (8888) route les opérations GET vers les services Query et les opérations d'écriture vers les services Command, avec des URI lb:// résolues par le LoadBalancer. Le port 8087 est consacré aux analytics.
+\shot[.30\textheight]{gateway}{Requêtes clients, produits et commandes à travers le Gateway.}
+\shot[.28\textheight]{eureka-docker}{Neuf services enregistrés UP dans Eureka lors du déploiement Docker.}
+\question{Real-time Data Analytics avec Kafka Streams (Q8)}
+OrderKafkaPublisher, un gestionnaire de OrderCreatedEvent, calcule le montant de la commande et publie un message dans orders-created, avec l'identifiant de commande comme clé et l'horodatage de l'événement. OrderAnalytics regroupe les montants sous une clé globale, agrège le nombre et la somme dans des fenêtres fixes de cinq secondes (sans délai de grâce), puis publie les résultats dans orders-analytics. L'API GET /api/analytics expose les dernières fenêtres calculées.
+\begin{lstlisting}[language=Java]
+.windowedBy(TimeWindows.ofSizeWithNoGrace(Duration.ofSeconds(5)))
+\end{lstlisting}
+\shot[.18\textheight]{kafka-topics}{Topics applicatifs et topics internes Kafka Streams.}
+\shot[.28\textheight]{analytics-api}{Première fenêtre observée via Gateway : count = 1, total = 13 500.}
+La vue REST utilise une collection en mémoire limitée à 100 fenêtres. L'état historique peut ne pas être réaffiché après redémarrage ; le traitement des événements nouveaux est confirmé dans la validation finale.
+\question{Frontend React (Q9)}
+React propose un tableau de bord et les pages Clients, Catégories, Produits et Commandes. L'utilisateur peut saisir une commande à plusieurs lignes, choisir les produits, préciser les quantités et remises et consulter les statuts. Le tableau de bord est actualisé toutes les cinq secondes. En développement, Vite écoute sur 5173 ; dans Docker, Nginx sert les fichiers de production sur 3000 et transmet les appels /api au Gateway.
+\shot[.29\textheight]{react-dev}{Première interface React, avant activation de Keycloak.}
+\shot[.29\textheight]{commandes-final}{Formulaire et liste de commandes : création réussie dans le déploiement final.}
+\question{Sécurisation OAuth2, OIDC et JWT (Q10)}
+Keycloak 26.8.2 est déployé sur le port 8180. Le realm examen-sd contient le client public react-client et l'utilisateur de test exam-user. Le flux Authorization Code avec PKCE S256 est utilisé par React ; les API sont configurées en Resource Server JWT. Les URI de redirection et les origines autorisées couvrent les ports 5173 et 3000. Les accès directs sans jeton sont rejetés sur les points d'entrée testés.
+\shot[.32\textheight]{keycloak-client}{Client OpenID Connect et URI de redirection.}
+\shot[.28\textheight]{keycloak-pkce}{PKCE obligatoire, méthode S256.}
+\clearpage
+\subsection*{Tests d'authentification et de protection des API}
+\shot[.35\textheight]{jwt-401}{HTTP 401 sans JWT sur le Gateway et Customer Query avant conteneurisation.}
+\shot[.34\textheight]{keycloak-login}{Redirection de React vers le formulaire du realm examen-sd.}
+Après authentification, le tableau de bord restitue les données et propose une déconnexion. La création de la deuxième commande depuis le frontend sécurisé a validé l'accès authentifié en écriture ; la troisième commande confirme ce comportement dans Docker. Les mots de passe de démonstration ne sont pas reproduits dans ce document.
+\question{Déploiement Docker Compose complet (Q11)}
+Le fichier docker-compose.full.yml décrit quinze services : quatre services d'infrastructure, dix applications Java et le frontend React/Nginx. Les images Java embarquent les JAR produits par Maven ; l'image frontend embarque le dossier dist. Les services métier ne sont pas publiés sur l'hôte. Les volumes existants sont conservés, et les adresses internes (axonserver, kafka, mysql, keycloak) sont utilisées dans le réseau Compose.
+\begin{lstlisting}
+mvn package -DskipTests
+cd frontend
+npm run build
+cd ..
+docker compose -p examen-sd -f docker-compose.full.yml build
+docker compose -p examen-sd -f docker-compose.full.yml up -d
+\end{lstlisting}
+\shot[.24\textheight]{compose-services}{Quinze services déclarés et configuration Compose validée.}
+\shot[.26\textheight]{docker-build}{Onze images applicatives construites.}
+\clearpage
+\subsection*{État des conteneurs et ressources}
+\shot[.69\textheight]{docker-ps}{Les quinze conteneurs du projet sont actifs à l'issue des corrections.}
+\clearpage
+\shot[.74\textheight]{docker-stats}{Relevé Docker Stats, incluant trois conteneurs taskmanager hors projet.}
+La limite affichée de 15,5 Gio est celle vue par Docker dans ce relevé, non la mémoire physique du poste. Les valeurs sont instantanées et ne démontrent pas une capacité de charge soutenue.
+\clearpage
+\subsection*{Incidents rencontrés et corrections}
+\begin{tabularx}{\linewidth}{>{\bfseries}p{.24\linewidth}X}\toprule Incident & Diagnostic et correction\\\midrule
+Guava & Conflit de dépendances après ajout d'Eureka. Version 33.3.1-jre imposée dans le POM parent, puis rechargement Maven.\\
+Axon Server & AXONIQ-0001 : changement d'identité lors de la migration Docker. Restauration du nom et hostname interne localhost, maintien du hostname client axonserver. Les volumes ont été conservés ; les six services se sont reconnectés.\\
+HTTP 403 & POST depuis le frontend sur 3000 refusé. CORS explicite pour 3000 et 5173, reconstruction et recréation du Gateway, redémarrage Nginx. Prévol HTTP 200 puis création réussie.\\\bottomrule\end{tabularx}
+\shot[.18\textheight]{axon-error}{Axon Server arrêté avant correction.}
+\shot[.30\textheight]{cors-error}{Échec HTTP 403 avant correction du Gateway.}
+\clearpage
+\subsection*{Validation de bout en bout après correction}
+Le 30 novembre 2026, le système entièrement conteneurisé a accepté une nouvelle commande d'un produit à 7 500 MAD, sans remise. La liste affiche trois commandes : 13 500 MAD, 7 500 MAD et 7 500 MAD. Le total du tableau de bord vaut 28 500 MAD. La dernière fenêtre Kafka, de 19:02:10Z à 19:02:15Z, contient une commande d'un montant de 7 500 MAD.
+\shot[.30\textheight]{commandes-final}{Création réussie et projection de la troisième commande.}
+\shot[.30\textheight]{dashboard-final}{Résultat final : trois commandes et agrégation temps réel.}
+\clearpage
+\section*{Bilan et limites}\addcontentsline{toc}{section}{Bilan et limites}
+\begin{tabularx}{\linewidth}{p{.35\linewidth}X}\toprule Élément & Évidence\\\midrule
+Q1--Q2 Architecture et modèle & Diagrammes établis à partir des modules et des contrats.\\
+Q3 Infrastructure & Axon et Kafka déployés, applications connectées.\\
+Q4--Q6 Services métier & Création/lecture client, produit, catégorie et commande ; statut ACTIVE vérifié.\\
+Q7 Services techniques & Registre Eureka et appels REST via Gateway ; configuration native.\\
+Q8 Kafka Streams & Nombre et total sur cinq secondes, y compris en Docker.\\
+Q9 Frontend & Dashboard et création de commande depuis React.\\
+Q10 Sécurité & Configuration OIDC, refus 401 et accès authentifié observés.\\
+Q11 Docker & Quinze conteneurs, onze images applicatives, scénario final réussi.\\\bottomrule\end{tabularx}
+\textbf{Limites :} les tests sont manuels et Maven a été exécuté avec l'option -DskipTests. Le contrôle référentiel interservices et la réservation automatique du stock ne sont pas implémentés. La déduplication des événements Kafka n'est pas garantie ; la vue REST analytics reste en mémoire. Keycloak est en mode développement, les communications HTTP sont locales, Axon n'active ni TLS ni contrôle d'accès, et une autorisation métier fine par rôle reste à mettre en place. Une vulnérabilité npm élevée signalée à l'installation reste à analyser. Un nouveau déploiement à froid sur un autre poste et les tests de charge n'ont pas été réalisés.
+
+\textbf{Conclusion.} Le scénario principal de gestion des commandes a été validé sur l'environnement de réalisation. La séparation CQRS, la conservation des événements, la découverte des services, l'agrégation Kafka et la protection des API ont été intégrées dans un système exécutable sous Docker. Le code a été versionné sur GitHub ; le commit 062f01c et le tag v1.1.0 ont été poussés avec succès. Les limites identifiées constituent les perspectives d'amélioration pour un usage de production.
+
+\textbf{Source du sujet :} « Examen Systèmes Distribués », ENSET, UH2C, Pr Mohamed YOUSSFI, onze questions (document fourni). Les captures sont issues des tests réalisés le 30 novembre 2026. Le code est disponible à l'adresse \url{https://github.com/wijdane-ARB/Examen-SD}.
+\end{document}
