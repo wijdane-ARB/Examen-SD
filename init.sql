@@ -1,0 +1,11 @@
+CREATE DATABASE IF NOT EXISTS customer_db;
+CREATE DATABASE IF NOT EXISTS inventory_db;
+CREATE DATABASE IF NOT EXISTS order_db;
+
+CREATE USER IF NOT EXISTS 'exam'@'%' IDENTIFIED BY 'exam123';
+
+GRANT ALL PRIVILEGES ON customer_db.* TO 'exam'@'%';
+GRANT ALL PRIVILEGES ON inventory_db.* TO 'exam'@'%';
+GRANT ALL PRIVILEGES ON order_db.* TO 'exam'@'%';
+
+FLUSH PRIVILEGES;
