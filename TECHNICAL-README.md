@@ -1,0 +1,2 @@
+# Services techniques
+Start DiscoveryApplication (8761), ConfigApplication (8889), then GatewayApplication (8888). Restart the six business applications after Maven reload so they register with Eureka and import centralized configuration. Gateway routes GET to query and writes to command via lb:// service names. Config repository is bundled in config-service/src/main/resources/config-repo for native mode.

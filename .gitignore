@@ -14,3 +14,17 @@ dist/
 *.zip
 .DS_Store
 Thumbs.db
+
+kafka-streams-state/
+
+# Local credentials and generated files
+.env
+.env.*
+!.env.example
+**/target/
+**/node_modules/
+**/dist/
+.idea/
+*.iml
+kafka-streams/
+kafka-streams-state/
