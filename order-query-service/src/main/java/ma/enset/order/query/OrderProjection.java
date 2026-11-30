@@ -1,0 +1,3 @@
+package ma.enset.order.query;
+import ma.enset.common.order.*; import org.axonframework.config.ProcessingGroup; import org.axonframework.eventhandling.EventHandler; import org.springframework.stereotype.Component; import org.springframework.transaction.annotation.Transactional;
+@Component @ProcessingGroup("order-projection") public class OrderProjection {private final OrderRepository repo;public OrderProjection(OrderRepository repo){this.repo=repo;} @EventHandler @Transactional public void on(OrderCreatedEvent e){repo.save(new Order(e));} @EventHandler @Transactional public void on(OrderStatusChangedEvent e){Order o=repo.findById(e.id()).orElseThrow();o.status=e.status();repo.save(o);}}

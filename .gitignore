@@ -1,4 +1,16 @@
-# Project exclude paths
-/common-service/target/
-/customer-command-service/target/
-/customer-query-service/target/
+.idea/
+*.iml
+**/target/
+*.class
+*.jar
+*.jar.original
+*.war
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+*.zip
+.DS_Store
+Thumbs.db
